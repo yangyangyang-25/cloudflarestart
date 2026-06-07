@@ -4,8 +4,8 @@ export const siteConfig = {
   description:
     "Beginner-friendly Cloudflare Pages, DNS, caching, and Workers guides for static site owners.",
   repo: "cloudflarestart",
-  basePath: "/cloudflarestart",
-  siteUrl: "https://yangyangyang-25.github.io",
+  basePath: "",
+  siteUrl: "https://cloudflarestart.pages.dev",
   nav: [
     { href: "/", label: "Home" },
     { href: "/blog/", label: "Blog" },
