@@ -2,42 +2,61 @@
 title: "Move a Domain to Cloudflare"
 description: "Move a Domain to Cloudflare with practical steps, checks, and publishing notes for CloudflareStart readers."
 pubDate: 2026-06-07
-modDate: 2026-06-07
+modDate: 2026-06-11
 author: "Jun Yang"
 category: "DNS and Domains"
-tags: ["DNS and Domains", "Cloudflare Domain Migration", "CloudflareStart"]
+tags: ["DNS and Domains", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Move a Domain to Cloudflare"
 seoDescription: "Move a Domain to Cloudflare with practical steps, checks, and publishing notes for CloudflareStart readers."
 ---
 
-## Why this matters
+Move a Domain to Cloudflare matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
 
-Move a Domain to Cloudflare matters because small publishing mistakes can affect many pages on a
-static content site. A clear workflow keeps the site useful for readers and easy
-to maintain.
+## Define the expected result
 
-## Setup
+For Move a Domain to Cloudflare, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-domain-migration/ must remain stable, and the generated artifact must agree with the DNS and Domains inventory.
 
-Start with the target keyword: `cloudflare domain migration`. Define the reader problem, the
-page type, and the expected outcome before editing templates or publishing new
-content.
+That distinction matters here: Move a Domain to Cloudflare records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different dns and domains outcome.
 
-## Implementation notes
+## Implementation
 
-Use Cloudflare DNS as the source of truth for the production domain. Wait for DNS propagation before debugging application code. Keep redirects and canonical URLs aligned.
+Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to move a domain to cloudflare, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
 
-For CloudflareStart, this article belongs to the DNS and Domains cluster. It should link
-to related terms such as cloudflare dns beginner guide, cloudflare apex domain setup, cloudflare cname setup when those pages are relevant.
+Run the following evidence command from the repository root:
 
-## Final checklist
+```bash
+npm run build
+```
 
-- The page answers one clear search intent
-- Metadata and slug match the topic
-- Internal links point to related CloudflareStart guides
-- The production URL is checked after deployment
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-domain-migration/evidence.png" alt="Recorded repository result for Move a Domain to Cloudflare"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
 
-## Publishing note
+The source command and raw result for cloudflare-domain-migration are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
 
-This is guide 28 in the CloudflareStart launch set. Keep it concise,
-refreshable, and connected to the surrounding topic cluster.
+## What the case demonstrated
+
+The Move a Domain to Cloudflare case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete dns and domains baseline to compare with their own setup.
+
+For Move a Domain to Cloudflare, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported dns and domains claim could still be caught.
+
+## Practical sequence
+
+1. Record the current behavior and the intended move a domain to cloudflare outcome.
+2. Make one focused configuration or content change.
+3. Run `npm run build` and save the relevant output.
+4. Inspect the generated or public artifact at the exact expected URL.
+5. Revert or correct the change if the same check does not improve.
+
+Use [the related implementation guide](/blog/cloudflare-cache-html/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-pages-beginner-guide/) for the next diagnostic step.
+
+## Verification
+
+Repeat the cloudflare-domain-migration evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Move a Domain to Cloudflare result.
+
+After deploying /blog/cloudflare-domain-migration/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Move a Domain to Cloudflare.
+
+## Limitations and recommendation
+
+Move a Domain to Cloudflare is scoped to the versions and repository state captured for /blog/cloudflare-domain-migration/. Future interface, quota, policy, dependency, or network changes may require a different dns and domains procedure.
+
+My recommendation for Move a Domain to Cloudflare is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-domain-migration/, prefer direct evidence, and merge the page later if it no longer supports a distinct dns and domains outcome.

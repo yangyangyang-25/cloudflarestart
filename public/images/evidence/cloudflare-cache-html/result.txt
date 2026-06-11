@@ -1,0 +1,76 @@
+> cloudflarestart@0.1.0 build
+> astro build
+
+22:12:16 [content] Syncing content
+22:12:16 [content] Synced content
+22:12:16 [types] Generated 530ms
+22:12:16 [build] output: "static"
+22:12:16 [build] mode: "static"
+22:12:16 [build] directory: <repo>/dist/
+22:12:16 [build] Collecting build info...
+22:12:16 [build] ✓ Completed in 580ms.
+22:12:16 [build] Building static entrypoints...
+22:12:18 [vite] ✓ built in 1.28s
+22:12:18 [build] ✓ Completed in 1.32s.
+
+ generating static routes
+22:12:18 ▶ src/pages/404.astro
+22:12:18   └─ /404.html (+14ms)
+22:12:18 ▶ src/pages/about.astro
+22:12:18   └─ /about/index.html (+4ms)
+22:12:18 ▶ src/pages/blog/[slug].astro
+22:12:18   ├─ /blog/cloudflare-cache-html/index.html (+13ms)
+22:12:18   ├─ /blog/cloudflare-cache-rules-guide/index.html (+4ms)
+22:12:18   ├─ /blog/cloudflare-cache-static-site/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-apex-domain-setup/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-cache-troubleshooting/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-dns-beginner-guide/index.html (+9ms)
+22:12:18   ├─ /blog/cloudflare-cname-setup/index.html (+5ms)
+22:12:18   ├─ /blog/cloudflare-csp-basics/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-dns-troubleshooting/index.html (+2ms)
+22:12:18   ├─ /blog/cloudflare-domain-migration/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-hsts-setup/index.html (+4ms)
+22:12:18   ├─ /blog/cloudflare-pages-astro-setup/index.html (+5ms)
+22:12:18   ├─ /blog/cloudflare-pages-build-settings/index.html (+6ms)
+22:12:18   ├─ /blog/cloudflare-pages-beginner-guide/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-pages-redirects/index.html (+2ms)
+22:12:18   ├─ /blog/cloudflare-production-checklist/index.html (+2ms)
+22:12:18   ├─ /blog/cloudflare-security-headers/index.html (+2ms)
+22:12:18   ├─ /blog/cloudflare-worker-cache-api/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-worker-headers/index.html (+3ms)
+22:12:18   ├─ /blog/cloudflare-worker-routes/index.html (+4ms)
+22:12:18   ├─ /blog/cloudflare-workers-beginner-guide/index.html (+4ms)
+22:12:18   └─ /blog/deploy-static-site-cloudflare-pages/index.html (+2ms)
+22:12:18 ▶ src/pages/blog/index.astro
+22:12:18   └─ /blog/index.html (+2ms)
+22:12:18 ▶ src/pages/category/[category].astro
+22:12:18   ├─ /category/caching/index.html (+3ms)
+22:12:18   ├─ /category/dns-and-domains/index.html (+4ms)
+22:12:18   ├─ /category/security-headers/index.html (+4ms)
+22:12:18   ├─ /category/cloudflare-pages/index.html (+5ms)
+22:12:18   └─ /category/workers-basics/index.html (+2ms)
+22:12:18 ▶ src/pages/contact.astro
+22:12:18   └─ /contact/index.html (+1ms)
+22:12:18 ▶ src/pages/disclaimer.astro
+22:12:18   └─ /disclaimer/index.html (+2ms)
+22:12:18 ▶ src/pages/index.astro
+22:12:18   └─ /index.html (+3ms)
+22:12:18 ▶ src/pages/privacy.astro
+22:12:18   └─ /privacy/index.html (+2ms)
+22:12:18 λ src/pages/rss.xml.ts
+22:12:18   └─ /rss.xml (+11ms)
+22:12:18 ▶ src/pages/tag/[tag].astro
+22:12:18   ├─ /tag/caching/index.html (+10ms)
+22:12:18   ├─ /tag/cloudflarestart/index.html (+4ms)
+22:12:18   ├─ /tag/implementation/index.html (+4ms)
+22:12:18   ├─ /tag/dns-and-domains/index.html (+6ms)
+22:12:18   ├─ /tag/security-headers/index.html (+15ms)
+22:12:18   ├─ /tag/cloudflare-pages/index.html (+2ms)
+22:12:18   └─ /tag/workers-basics/index.html (+2ms)
+22:12:18 ▶ src/pages/terms.astro
+22:12:18   └─ /terms/index.html (+2ms)
+22:12:18 ✓ Completed in 351ms.
+
+22:12:18 [@astrojs/sitemap] `sitemap-index.xml` created at `dist`
+22:12:18 [build] 42 page(s) built in 2.32s
+22:12:18 [build] Complete!

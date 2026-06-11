@@ -4,6 +4,10 @@ export const siteConfig = {
   description:
     "Beginner-friendly Cloudflare Pages, DNS, caching, and Workers guides for static site owners.",
   repo: "cloudflarestart",
+  author: "Jun Yang",
+  repositoryUrl: "https://github.com/yangyangyang-25/cloudflarestart",
+  issuesUrl: "https://github.com/yangyangyang-25/cloudflarestart/issues",
+  lastPolicyUpdate: "2026-06-11",
   basePath: "",
   siteUrl: "https://cloudflarestart.pages.dev",
   nav: [
