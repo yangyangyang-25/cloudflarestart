@@ -30,7 +30,7 @@ Date: 2026-06-11
 | cloudflare-pages-build-settings | retain | cloudflare-pages-build-settings | Distinct retained intent | Evidence and verification | no |
 | cloudflare-pages-custom-domain | merge | cloudflare-pages-astro-setup | Overlapping Cloudflare Pages intent | Cloudflare Pages Custom Domain Setup | yes |
 | cloudflare-pages-environment-variables | merge | cloudflare-pages-beginner-guide | Overlapping Cloudflare Pages intent | Environment Variables on Cloudflare Pages | yes |
-| cloudflare-pages-functions-basics | merge | cloudflare-pages-beginner-guide | Overlapping Cloudflare Pages intent | Cloudflare Pages Functions Basics | yes |
+| cloudflare-pages-functions-basics | retain | cloudflare-pages-functions-basics | Retained as a dedicated Pages Functions article | none | no |
 | cloudflare-pages-launch-checklist | merge | cloudflare-pages-build-settings | Overlapping Cloudflare Pages intent | Cloudflare Pages Launch Checklist | yes |
 | cloudflare-pages-preview-deployments | merge | cloudflare-pages-beginner-guide | Overlapping Cloudflare Pages intent | Cloudflare Pages Preview Deployments Explained | yes |
 | cloudflare-pages-redirects | retain | cloudflare-pages-redirects | Distinct retained intent | Evidence and verification | no |
