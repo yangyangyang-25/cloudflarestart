@@ -1,0 +1,1 @@
+grep -n "form-action" public/_headers || echo "no form-action directive"

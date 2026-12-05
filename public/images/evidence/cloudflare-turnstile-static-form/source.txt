@@ -1,0 +1,1 @@
+grep -n "script-src" public/_headers || echo "no CSP in _headers"

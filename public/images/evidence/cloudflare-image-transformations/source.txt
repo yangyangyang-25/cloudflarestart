@@ -1,0 +1,1 @@
+find public/images -type f | wc -l
