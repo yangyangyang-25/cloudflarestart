@@ -1,1 +1,2 @@
-find dist -maxdepth 2 -type f | sort | head -30
+grep -o 'src="[^"]*"' dist/index.html | sort -u | head -20
+grep -o 'href="[^"]*\.css"' dist/index.html | sort -u | head -10

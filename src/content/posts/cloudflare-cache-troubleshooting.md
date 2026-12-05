@@ -1,62 +1,99 @@
 ---
 title: "Cloudflare Cache Troubleshooting"
-description: "Cloudflare Cache Troubleshooting with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "Diagnose a cache that never hits or never refreshes: read cf-cache-status, tell a rule from a header, and fix the four configurations that produce each symptom."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "Caching"
+articleType: "troubleshooting"
 tags: ["Caching", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Cloudflare Cache Troubleshooting"
-seoDescription: "Cloudflare Cache Troubleshooting with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "Diagnose a cache that never hits or never refreshes: read cf-cache-status, tell a rule from a header, and fix the four configurations that produce each symptom."
 ---
 
-Cloudflare Cache Troubleshooting matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+Cache problems come in two directions. A site that never hits the cache is slow and expensive; a site that never misses is stale. Both produce a dashboard that looks configured, because the rule exists in both cases.
 
-## Define the expected result
+The `cf-cache-status` header is the instrument. It answers which branch the edge took, and the answer narrows the cause to a handful of settings.
 
-For Cloudflare Cache Troubleshooting, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-cache-troubleshooting/ must remain stable, and the generated artifact must agree with the Caching inventory.
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-cache-troubleshooting/evidence.png" alt="Terminal output showing cache status values across several paths for this site" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. Comparing several paths at once separates a rule that is wrong from a response that is ineligible.</figcaption></figure>
 
-That distinction matters here: Cloudflare Cache Troubleshooting records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different caching outcome.
+## Read the status before reading the rules
 
-## Implementation
+Five values matter, and each points somewhere different.
 
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to cloudflare cache troubleshooting, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
+`HIT` means a stored copy was served. `MISS` means the edge did not have one and fetched from the origin, which is the expected first request. `EXPIRED` means a copy existed and the edge chose to revalidate. `BYPASS` means a rule excluded the request from the cache. `DYNAMIC` means the response was never eligible.
 
-Run the following evidence command from the repository root:
+`DYNAMIC` on every request is the most common finding, and it usually means HTML: the default cacheable extension list does not include it. That is not a misconfiguration, it is the default, and the fix is a rule rather than a repair.
+
+`BYPASS` points at a rule with cache eligibility set to bypass. `MISS` on every request, repeatedly, points at a response that cannot be stored.
+
+## Symptom: the cache never hits
+
+Four causes, in order of frequency.
+
+The **response is not eligible**. A `Set-Cookie` header, `Cache-Control: private`, or `Vary: *` prevents storage. A framework that sets a session cookie on every response makes the whole site uncacheable, and the fix is at the origin.
+
+A **rule matches the wrong path**. An expression written against `/_assets/` when the build emits `/assets/` matches nothing, and the site behaves as if no rule exists.
+
+The **request never reaches the edge**. An unproxied DNS record bypasses Cloudflare, so no cache status appears at all.
+
+The **key changes per request**. A query string with a timestamp, or a rule that varies on a header the client sends differently each time, produces a new entry for every request.
 
 ```bash
-sed -n '1,80p' public/_redirects
+curl -sI https://cloudflarestart.pages.dev/ | grep -i 'cf-cache-status\|cache-control\|set-cookie\|vary'
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/cloudflare-cache-troubleshooting/evidence.png" alt="Recorded repository result for Cloudflare Cache Troubleshooting"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+## Symptom: the cache never refreshes
 
-The source command and raw result for cloudflare-cache-troubleshooting are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+Four causes, and the first is the one that hides.
 
-## What the case demonstrated
+The **TTL is longer than the publishing cadence**. A year on HTML is a page that cannot be updated without a purge, and a purge only reaches the edge.
 
-The Cloudflare Cache Troubleshooting case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete caching baseline to compare with their own setup.
+A **rule with a long TTL matches more than intended**. Rules evaluate in order, so a broad rule placed first shadows the specific rule behind it. The dashboard shows both rules and no warning.
 
-For Cloudflare Cache Troubleshooting, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported caching claim could still be caught.
+The **browser kept the copy**. Even a correct edge configuration cannot recall a copy a browser stored under a long `max-age`. The fix is a shorter browser TTL, not a purge.
 
-## Practical sequence
+A **service worker** served the page from its own cache. That cache is invisible to Cloudflare and survives a hard reload in some browsers. Unregistering it is the only reliable test.
 
-1. Record the current behavior and the intended cloudflare cache troubleshooting outcome.
-2. Make one focused configuration or content change.
-3. Run `sed -n '1,80p' public/_redirects` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+## The browser panel shows a different answer
 
-Use [the related implementation guide](/blog/cloudflare-production-checklist/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-workers-beginner-guide/) for the next diagnostic step.
+A `curl` request and a browser request are not the same request, and the difference explains a class of reports that cannot be reproduced from a terminal.
+
+The browser sends `Accept-Encoding`, a `User-Agent`, and cookies. It may also send conditional headers that turn a `200` into a `304`, and it reuses connections in ways a fresh `curl` does not.
+
+That is why a page can be stale in a browser and fresh in `curl` with no configuration error. The browser is serving its own copy, and the network panel will say `(disk cache)` or `(memory cache)` rather than showing a request at all.
+
+The practical order is to check `curl` first and the browser second. If `curl` shows the new content and the browser does not, the edge and the origin are correct and the remaining cache is local. If both show the old content, the problem is upstream of both.
+
+A third view is worth having: a request from a different network, which removes a corporate proxy or an ISP cache from the equation. Those caches are rare for HTTPS and common enough for a redirect chain that they are worth ruling out before editing a rule.
+
+## Tell a rule from a header
+
+A rule and an origin header can produce the same response, and the fix differs.
+
+The header is visible in the response: `cache-control` names what the origin asked for. The rule is not visible in the response, only in the dashboard and in the resulting behaviour.
+
+If the response header says `max-age=0` but the `age` is 3600, a rule is overriding the origin. If the header says `max-age=86400` and the `age` grows, the origin is the cause and the rule is irrelevant.
+
+That single comparison resolves most cache disputes, because it separates what was asked for from what was applied.
 
 ## Verification
 
-Repeat the cloudflare-cache-troubleshooting evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Cloudflare Cache Troubleshooting result.
+Check four things after a fix.
 
-After deploying /blog/cloudflare-cache-troubleshooting/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Cloudflare Cache Troubleshooting.
+The asset path returns `HIT` on a second request with a growing `age`. The HTML path returns a short `max-age` and an `age` within it. A path outside the rule returns `DYNAMIC`, which confirms the rule is not too broad. And a deploy produces a new `age` of zero on the HTML within one minute.
+
+```bash
+for p in / /sitemap-index.xml /robots.txt; do printf "%-18s " "$p"; curl -sI "https://cloudflarestart.pages.dev$p" | grep -i 'cf-cache-status' | tr -d '\r'; done
+```
+
+Three different statuses are a sign the rules are discriminating. Three identical ones suggest a single catch-all rule.
 
 ## Limitations and recommendation
 
-Cloudflare Cache Troubleshooting is scoped to the versions and repository state captured for /blog/cloudflare-cache-troubleshooting/. Future interface, quota, policy, dependency, or network changes may require a different caching procedure.
+This article covers the edge cache for a proxied static site. It does not cover Cache Reserve, tiered caching, or the Workers Cache API, each of which adds a layer that the dashboard does not show.
 
-My recommendation for Cloudflare Cache Troubleshooting is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-cache-troubleshooting/, prefer direct evidence, and merge the page later if it no longer supports a distinct caching outcome.
+The recommendation is to read `cf-cache-status` and `age` before changing a rule, compare the response header against the configured TTL, and test more than one path. A cache fix aimed at the wrong layer looks like a fix until the next deploy.
+
+Continue with [cache rules](/blog/cloudflare-cache-rules-guide/) and [caching HTML safely](/blog/cloudflare-cache-html/).

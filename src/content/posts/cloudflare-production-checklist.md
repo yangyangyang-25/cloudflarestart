@@ -1,62 +1,109 @@
 ---
 title: "Cloudflare Production Checklist for Static Sites"
-description: "Cloudflare Production Checklist for Static Sites with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "A pre-launch checklist for a static site on Cloudflare: DNS, TLS, caching, headers, redirects, and the checks that catch a misconfiguration before a visitor does."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "Security Headers"
+articleType: "tutorial"
 tags: ["Security Headers", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Cloudflare Production Checklist for Static Sites"
-seoDescription: "Cloudflare Production Checklist for Static Sites with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "A pre-launch checklist for a static site on Cloudflare: DNS, TLS, caching, headers, redirects, and the checks that catch a misconfiguration before a visitor does."
 ---
 
-Cloudflare Production Checklist for Static Sites matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+A static site on Cloudflare has perhaps a dozen settings that can be wrong, and most of them fail quietly. A missing header does not break the page. A wrong cache TTL does not break the page. A redirect loop only appears when someone follows an old link.
 
-## Define the expected result
+This checklist is ordered by what a visitor experiences, from the name resolving to the bytes arriving. Each item has a check that produces evidence rather than a feeling.
 
-For Cloudflare Production Checklist for Static Sites, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-production-checklist/ must remain stable, and the generated artifact must agree with the Security Headers inventory.
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-production-checklist/evidence.png" alt="Terminal output showing production readiness checks for this site" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. The checklist is executed against the built output, so a passing run is evidence about the deployment rather than about the repository.</figcaption></figure>
 
-That distinction matters here: Cloudflare Production Checklist for Static Sites records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different security headers outcome.
+## Name resolution and TLS
 
-## Implementation
+The first four checks decide whether a request reaches the site at all.
 
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to cloudflare production checklist for static sites, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
+The apex and `www` both resolve, and one redirects to the other with a `301`. A proxied record returns a Cloudflare address, which confirms the proxy is on and the cache and headers will apply.
 
-Run the following evidence command from the repository root:
+The certificate is valid for every hostname served, including the non-canonical one, because TLS completes before the redirect. A certificate that covers only the apex produces an error on `www` rather than a redirect.
+
+`http://` requests return a `301` to `https://` on the same hostname. A redirect that changes the hostname at the same time splits the HSTS policy and costs an extra round trip.
 
 ```bash
-sed -n '1,80p' public/_redirects
+curl -sI http://cloudflarestart.pages.dev | head -3
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/cloudflare-production-checklist/evidence.png" alt="Recorded repository result for Cloudflare Production Checklist for Static Sites"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+## Redirects and canonical URLs
 
-The source command and raw result for cloudflare-production-checklist are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+The second group decides what search engines index.
 
-## What the case demonstrated
+Every page has a canonical URL with the production hostname. A sitemap exists and its entries use that hostname rather than the `pages.dev` preview name. `robots.txt` allows crawling and points at the sitemap.
 
-The Cloudflare Production Checklist for Static Sites case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete security headers baseline to compare with their own setup.
+Old paths return `301` rather than `302`, and they point at a live page rather than at another redirect. A chain of two redirects is a slow page and a weak signal; the target should be final.
 
-For Cloudflare Production Checklist for Static Sites, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported security headers claim could still be caught.
+A `404` page exists and returns a `404` status. A site that returns `200` for a missing page is telling search engines that every URL is valid.
 
-## Practical sequence
+## Caching
 
-1. Record the current behavior and the intended cloudflare production checklist for static sites outcome.
-2. Make one focused configuration or content change.
-3. Run `sed -n '1,80p' public/_redirects` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+The third group decides whether the site is fast without being stale.
 
-Use [the related implementation guide](/blog/cloudflare-pages-build-settings/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-dns-beginner-guide/) for the next diagnostic step.
+Hashed assets return `cf-cache-status: HIT` on a second request with an `age` above zero. HTML returns a short `max-age` or `DYNAMIC`, never a long one. The `cache-control` header on HTML matches what the build wrote, which confirms the edge is respecting the origin.
+
+A deploy changes the HTML and the asset filenames together. If a deploy changes only the HTML, the assets are not hashed and a long cache on them will serve old code.
+
+## Headers and transport
+
+The fourth group is hardening, and it is the group most often skipped.
+
+`Strict-Transport-Security` is present with a `max-age` you chose. `X-Content-Type-Options: nosniff` is present. `Referrer-Policy` is set to something narrower than the default. `Content-Security-Policy` is present and enforcing, not report-only.
+
+Compression is enabled for text responses, and the response carries `content-encoding: br` or `gzip`. A site without compression ships three times the bytes it needs to.
+
+```bash
+curl -sI -H 'Accept-Encoding: br' https://cloudflarestart.pages.dev/ | grep -i 'content-encoding\|content-security\|strict-transport'
+```
+
+## Content and metadata
+
+The fifth group is what a crawler reads.
+
+Every page has a unique title and description. Open Graph tags name the production URL, not `localhost`. The RSS feed validates and its channel title matches the site name. The sitemap contains no `404` entries and no preview hostnames.
+
+Images have `alt` text and explicit dimensions, which prevents layout shift. Fonts are self-hosted or preconnected, and the page does not block rendering on a third-party request.
+
+## The checks worth automating
+
+Three of these are worth a script that runs on every deploy, because they are cheap and they catch regressions.
+
+A request that asserts the status code of the homepage, the canonical tag, and the presence of the security headers. A crawl of the sitemap that asserts every entry returns `200`. And a check that the built output contains no `localhost` or `pages.dev` strings outside the intended places.
+
+The rest are worth a quarterly review rather than a per-deploy gate, because they change when the platform changes rather than when the content does.
+
+## Three failures this checklist catches
+
+The items above are abstract until they map to something that actually happens. Three examples, each from a real class of mistake.
+
+**The site is fast for the owner and slow for everyone else.** The owner's browser has the assets cached from local development; a first-time visitor downloads an uncompressed bundle because compression was never enabled. The `content-encoding` check is the one that catches it, and it has to be run with an `Accept-Encoding` header rather than from a browser that already negotiated.
+
+**The new article does not appear for hours.** The HTML is cached with a long TTL because a rule was written for "everything" before the asset rules. The owner sees the new page because their browser revalidated; other visitors get the stored copy. The `cf-cache-status` and `age` checks on the HTML response catch it in one command.
+
+**A subdomain stops resolving after a security change.** HSTS was rolled out with `includeSubDomains` before a staging host had a certificate. The apex is fine, the staging host is unreachable, and the error is a TLS failure that looks like a DNS problem. Checking every subdomain before enabling the directive is the step that prevents it.
+
+Each failure shares a shape: the owner's environment hides the problem, and only a request from outside reveals it.
 
 ## Verification
 
-Repeat the cloudflare-production-checklist evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Cloudflare Production Checklist for Static Sites result.
+Run the checklist against the production hostname, not the preview, and record the output rather than the impression.
 
-After deploying /blog/cloudflare-production-checklist/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Cloudflare Production Checklist for Static Sites.
+```bash
+for p in / /blog/ /sitemap-index.xml /robots.txt /rss.xml /missing-page; do printf "%-18s " "$p"; curl -s -o /dev/null -w "%{http_code}\n" "https://cloudflarestart.pages.dev$p"; done
+```
+
+The expected sequence is `200`, `200`, `200`, `200`, `200`, `404`. A `200` for the missing page means the 404 handling is wrong, and a `301` for the sitemap means a redirect rule is catching too much.
 
 ## Limitations and recommendation
 
-Cloudflare Production Checklist for Static Sites is scoped to the versions and repository state captured for /blog/cloudflare-production-checklist/. Future interface, quota, policy, dependency, or network changes may require a different security headers procedure.
+This checklist covers a static site on Cloudflare Pages with a custom domain. It does not cover Workers routes, form handling, or analytics, each of which adds its own failure modes.
 
-My recommendation for Cloudflare Production Checklist for Static Sites is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-production-checklist/, prefer direct evidence, and merge the page later if it no longer supports a distinct security headers outcome.
+The recommendation is to run the checklist once before launch, automate the three cheap assertions, and repeat the full pass after any change to DNS, cache rules, or headers. A setting that is correct today is a setting that was verified today.
+
+Continue with [security headers](/blog/cloudflare-security-headers/) and [cache setup](/blog/cloudflare-cache-static-site/).

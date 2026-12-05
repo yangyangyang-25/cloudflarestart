@@ -1,62 +1,114 @@
 ---
 title: "Cloudflare Pages Build Settings Checklist"
-description: "Cloudflare Pages Build Settings Checklist with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "The build settings that decide whether a Pages deploy succeeds: command, output directory, root, runtime, environment variables, and the cache behaviour behind them."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "Cloudflare Pages"
+articleType: "tutorial"
 tags: ["Cloudflare Pages", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Cloudflare Pages Build Settings Checklist"
-seoDescription: "Cloudflare Pages Build Settings Checklist with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "The build settings that decide whether a Pages deploy succeeds: command, output directory, root, runtime, environment variables, and the cache behaviour behind them."
 ---
 
-Cloudflare Pages Build Settings Checklist matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+A Pages build has six settings that matter, and five of them are strings you type once and forget. The sixth is the environment, which changes underneath you.
 
-## Define the expected result
-
-For Cloudflare Pages Build Settings Checklist, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-pages-build-settings/ must remain stable, and the generated artifact must agree with the Cloudflare Pages inventory.
-
-That distinction matters here: Cloudflare Pages Build Settings Checklist records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different cloudflare pages outcome.
-
-## Implementation
-
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to cloudflare pages build settings checklist, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
-
-Run the following evidence command from the repository root:
+The checklist below is ordered by how often each setting causes a failure, starting with the ones that produce a successful build and an empty deploy.
 
 ```bash
-find dist -maxdepth 2 -type f | sort | head -30
+node -e "console.log(JSON.stringify(require('./package.json').scripts, null, 2))"
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/cloudflare-pages-build-settings/evidence.png" alt="Recorded repository result for Cloudflare Pages Build Settings Checklist"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-pages-build-settings/evidence.png" alt="Terminal output listing build configuration values and generated output for this site" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. The configuration values are read from the repository so the checklist can be compared against what the platform will actually run.</figcaption></figure>
 
-The source command and raw result for cloudflare-pages-build-settings are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+## Output directory: the contract
 
-## What the case demonstrated
+The output directory is where Pages looks for files to deploy. If it is wrong, the build succeeds and the site is empty or serves a directory listing.
 
-The Cloudflare Pages Build Settings Checklist case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete cloudflare pages baseline to compare with their own setup.
+Astro writes to `dist`. Next writes to `out` in static export mode and `.next` otherwise. Vite writes to `dist`. Hugo writes to `public`. VitePress writes to `.vitepress/dist`.
 
-For Cloudflare Pages Build Settings Checklist, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported cloudflare pages claim could still be caught.
+The value must be the directory that contains `index.html` at its root, not the parent and not a nested folder. A common error is pointing at `dist/assets`, which deploys the assets and no pages.
 
-## Practical sequence
+## Build command: one command, no shell tricks
 
-1. Record the current behavior and the intended cloudflare pages build settings checklist outcome.
-2. Make one focused configuration or content change.
-3. Run `find dist -maxdepth 2 -type f | sort | head -30` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+The command runs in a non-interactive shell from the root directory. Chained commands work, but each link is a failure point and the log reports only the exit code.
 
-Use [the related implementation guide](/blog/cloudflare-worker-headers/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-dns-troubleshooting/) for the next diagnostic step.
+```bash
+npm run build
+```
+
+is preferable to
+
+```bash
+npm install && npm run build
+```
+
+because the platform already installs dependencies before running the command. Repeating the install doubles the build time and can rewrite the lockfile.
+
+The command should be the same one used locally. A command that only exists in the dashboard is a build that cannot be reproduced.
+
+## Root directory: for monorepos only
+
+The root directory tells Pages where the project lives. For a single-package repository it is `/` or empty.
+
+For a monorepo it is the package path, such as `apps/site`. Two consequences follow: dependencies are installed from that directory's lockfile, and the build command runs there. A `cd` inside the build command is not equivalent, because the install step still ran at the repository root.
+
+If the repository has a workspace lockfile at the root, the root directory should stay at `/` and the build command should target the package, so the workspace resolution works as it does locally.
+
+## Runtime: pin it or inherit a moving target
+
+The build image ships several Node versions and selects one by `NODE_VERSION`, then by `engines`, then by a default.
+
+```bash
+node --version
+cat .nvmrc 2>/dev/null || echo "no .nvmrc"
+```
+
+A repository with a `.nvmrc` but no `engines` field and no environment variable is not pinned for Pages. The `.nvmrc` is a convention for local tools; the platform does not read it.
+
+The failure this produces is specific: a build that starts failing on a date nobody changed anything, with a syntax error in a dependency that requires a newer runtime.
+
+## Environment variables: build time versus runtime
+
+A variable set in the Pages project is available to the build. A variable needed by a Function is available at runtime only if it is also bound to the function's environment.
+
+The distinction matters because a value read at build time is baked into the output. A public API base URL read during the build becomes a string in the HTML; changing it requires a rebuild. A secret read at runtime stays out of the output and can change without one.
+
+Preview and production environments have separate variable sets. A preview deploy that cannot reach an API is usually missing a variable that exists only in production, and the fix is to define it for both scopes rather than to promote the preview.
+
+## Preview and production are two configurations
+
+Every setting above exists twice: once for production and once for preview deployments. They are edited in the same page but stored separately, and a value changed in one does not follow the other.
+
+The failure this produces is a preview that builds differently from production. A different build command, a missing environment variable, or a different root directory produces a preview URL that looks right and proves nothing about the deploy that will go live.
+
+The habit that prevents it: treat the production settings as the source of truth, and copy them to preview when they change rather than editing one and assuming the other follows. A preview is only a rehearsal if it runs the same configuration.
+
+Branch-specific overrides are the exception. A preview branch that points at a staging API is intentional and should be documented, because it is also the reason a preview can pass while production fails.
+
+## Build cache: what it does and does not cover
+
+Pages caches dependencies between builds, keyed on the lockfile. It does not cache the framework's build output, so every deploy rebuilds every page.
+
+Two habits keep the cache effective. Commit the lockfile, and do not run a command that rewrites it during the build. A build that runs `npm install` instead of respecting `npm ci` produces a different tree on every run and a cache that never hits.
+
+The cache is also scoped per branch. A preview branch starts cold, which is why the first preview build is slower than the production build of the same commit.
 
 ## Verification
 
-Repeat the cloudflare-pages-build-settings evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Cloudflare Pages Build Settings Checklist result.
+Check six things against the build log of a fresh deploy.
 
-After deploying /blog/cloudflare-pages-build-settings/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Cloudflare Pages Build Settings Checklist.
+The log names the Node version. The install step reports `npm ci` rather than `npm install`. The build command matches the repository. The output directory in the log contains `index.html`. The deployed URL serves the homepage rather than a listing. And a rebuild of the same commit finishes faster, which confirms the cache.
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://cloudflarestart.pages.dev/
+```
 
 ## Limitations and recommendation
 
-Cloudflare Pages Build Settings Checklist is scoped to the versions and repository state captured for /blog/cloudflare-pages-build-settings/. Future interface, quota, policy, dependency, or network changes may require a different cloudflare pages procedure.
+This checklist covers a static build on Pages. It does not cover build image system dependencies, monorepo workspace protocols, or function bundling, each of which has separate documentation.
 
-My recommendation for Cloudflare Pages Build Settings Checklist is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-pages-build-settings/, prefer direct evidence, and merge the page later if it no longer supports a distinct cloudflare pages outcome.
+The recommendation is to keep the six settings in the repository where possible, pin the runtime explicitly, and read the first deploy's log line by line. A build setting is only correct if the log confirms it.
+
+Continue with [Astro setup](/blog/cloudflare-pages-astro-setup/) and [deploying a static site](/blog/deploy-static-site-cloudflare-pages/).

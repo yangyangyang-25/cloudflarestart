@@ -1,14 +1,15 @@
-dist/404.html
-dist/_redirects
-dist/about/index.html
-dist/blog/index.html
-dist/contact/index.html
-dist/disclaimer/index.html
-dist/google655fa79dfa6e6d90.html
-dist/index.html
-dist/privacy/index.html
-dist/robots.txt
-dist/rss.xml
-dist/sitemap-0.xml
-dist/sitemap-index.xml
-dist/terms/index.html
+45 txt
+  43 html
+  22 png
+   3 xml
+   1 _redirects
+dist
+dist/about
+dist/blog
+dist/blog/cloudflare-apex-domain-setup
+dist/blog/cloudflare-cache-html
+dist/blog/cloudflare-cache-rules-guide
+dist/blog/cloudflare-cache-static-site
+dist/blog/cloudflare-cache-troubleshooting
+dist/blog/cloudflare-cname-setup
+dist/blog/cloudflare-csp-basics

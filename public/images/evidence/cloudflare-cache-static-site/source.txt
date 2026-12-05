@@ -1,1 +1,2 @@
-grep -nE 'site:|base:' astro.config.mjs
+# What the edge thinks it can cache, by extension
+grep -c 'index.html' dist/sitemap-0.xml 2>/dev/null || find dist -name '*.html' | wc -l

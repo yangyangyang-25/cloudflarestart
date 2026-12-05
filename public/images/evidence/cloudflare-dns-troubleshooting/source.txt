@@ -1,1 +1,1 @@
-sed -n '1,80p' public/_redirects
+curl -s -o /dev/null -w "%{http_code}\n" --max-time 8 https://cloudflarestart.pages.dev/does-not-exist/

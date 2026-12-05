@@ -1,28 +1,4 @@
-/blog/cloudflare-bot-protection/ /blog/cloudflare-csp-basics/ 301
-/blog/cloudflare-browser-cache-ttl/ /blog/cloudflare-cache-static-site/ 301
-/blog/cloudflare-cache-checklist/ /blog/cloudflare-cache-static-site/ 301
-/blog/cloudflare-cache-images/ /blog/cloudflare-cache-static-site/ 301
-/blog/cloudflare-cache-sitemap-rss/ /blog/cloudflare-cache-rules-guide/ 301
-/blog/cloudflare-dns-propagation/ /blog/cloudflare-dns-beginner-guide/ 301
-/blog/cloudflare-domain-checklist/ /blog/cloudflare-apex-domain-setup/ 301
-/blog/cloudflare-headers-static-site/ /blog/cloudflare-csp-basics/ 301
-/blog/cloudflare-mixed-content-fix/ /blog/cloudflare-security-headers/ 301
-/blog/cloudflare-nameservers-explained/ /blog/cloudflare-dns-beginner-guide/ 301
-/blog/cloudflare-pages-custom-domain/ /blog/cloudflare-pages-astro-setup/ 301
-/blog/cloudflare-pages-environment-variables/ /blog/cloudflare-pages-beginner-guide/ 301
-/blog/cloudflare-pages-functions-basics/ /blog/cloudflare-pages-beginner-guide/ 301
-/blog/cloudflare-pages-launch-checklist/ /blog/cloudflare-pages-build-settings/ 301
-/blog/cloudflare-pages-preview-deployments/ /blog/cloudflare-pages-beginner-guide/ 301
-/blog/cloudflare-performance-settings/ /blog/cloudflare-cache-static-site/ 301
-/blog/cloudflare-purge-cache/ /blog/cloudflare-cache-static-site/ 301
-/blog/cloudflare-security-checklist/ /blog/cloudflare-csp-basics/ 301
-/blog/cloudflare-ssl-certificate/ /blog/cloudflare-production-checklist/ 301
-/blog/cloudflare-ssl-modes/ /blog/cloudflare-dns-beginner-guide/ 301
-/blog/cloudflare-waf-beginner-guide/ /blog/cloudflare-security-headers/ 301
-/blog/cloudflare-worker-deploy-checklist/ /blog/cloudflare-worker-routes/ 301
-/blog/cloudflare-worker-limits/ /blog/cloudflare-worker-routes/ 301
-/blog/cloudflare-worker-redirect/ /blog/cloudflare-worker-headers/ 301
-/blog/cloudflare-worker-seo-redirects/ /blog/cloudflare-worker-headers/ 301
-/blog/cloudflare-worker-static-site/ /blog/cloudflare-worker-routes/ 301
-/blog/cloudflare-worker-troubleshooting/ /blog/cloudflare-worker-routes/ 301
-/blog/cloudflare-www-redirect/ /blog/cloudflare-apex-domain-setup/ 301
+User-agent: *
+Allow: /
+
+Sitemap: https://cloudflarestart.pages.dev/sitemap-index.xml

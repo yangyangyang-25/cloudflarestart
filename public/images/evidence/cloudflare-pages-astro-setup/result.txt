@@ -1,1 +1,6 @@
+3:import sitemap from "@astrojs/sitemap";
+6:const site = "https://cloudflarestart.pages.dev";
+9:  site,
 10:  base: "/",
+11:  output: "static",
+12:  integrations: [mdx(), sitemap()],

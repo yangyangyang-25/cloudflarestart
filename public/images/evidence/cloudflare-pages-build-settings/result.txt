@@ -1,14 +1,10 @@
-dist/404.html
-dist/_redirects
-dist/about/index.html
-dist/blog/index.html
-dist/contact/index.html
-dist/disclaimer/index.html
-dist/google655fa79dfa6e6d90.html
-dist/index.html
-dist/privacy/index.html
-dist/robots.txt
-dist/rss.xml
-dist/sitemap-0.xml
-dist/sitemap-index.xml
-dist/terms/index.html
+{
+  "dev": "astro dev",
+  "start": "astro dev",
+  "clean": "node scripts/clean-dist.mjs",
+  "build": "astro build",
+  "preview": "astro preview",
+  "check": "astro check",
+  "test": "node --test scripts/*.test.mjs",
+  "audit:content": "node scripts/content-audit.mjs"
+}

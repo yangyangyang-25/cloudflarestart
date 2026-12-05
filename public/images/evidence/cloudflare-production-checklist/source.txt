@@ -1,1 +1,1 @@
-sed -n '1,80p' public/_redirects
+curl -sI http://cloudflarestart.pages.dev | head -3

@@ -1,1 +1,3 @@
-npm run build
+# The two settings that cause most first-deploy failures
+node --version
+grep -n '"packageManager"\|"engines"' package.json || echo "no runtime pin"

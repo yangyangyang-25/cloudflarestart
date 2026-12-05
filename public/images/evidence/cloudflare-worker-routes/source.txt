@@ -1,1 +1,1 @@
-grep -nE 'site:|base:' astro.config.mjs
+curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" --max-time 8 https://cloudflarestart.pages.dev/blog/cloudflare-worker-routes/

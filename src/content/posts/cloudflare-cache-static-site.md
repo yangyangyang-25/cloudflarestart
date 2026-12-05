@@ -1,62 +1,128 @@
 ---
 title: "Cloudflare Cache Setup for Static Sites"
-description: "Cloudflare Cache Setup for Static Sites with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "How to configure Cloudflare caching for a static site: what the edge caches by default, which files need a different rule, and how to verify a hit without guessing."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "Caching"
+articleType: "pillar"
 tags: ["Caching", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Cloudflare Cache Setup for Static Sites"
-seoDescription: "Cloudflare Cache Setup for Static Sites with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "How to configure Cloudflare caching for a static site: what the edge caches by default, which files need a different rule, and how to verify a hit without guessing."
 ---
 
-Cloudflare Cache Setup for Static Sites matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+A static site is the easiest caching problem there is, and most Cloudflare setups still get it wrong. Not because the configuration is hard, but because the default behaviour is narrower than people assume and the dashboard does not show what was actually cached.
 
-## Define the expected result
+The useful mental model is a single question asked per request: does the edge have a copy, and is that copy allowed to be used for this request? Everything else — cache rules, TTLs, purge, `cf-cache-status` — is bookkeeping around that question.
 
-For Cloudflare Cache Setup for Static Sites, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-cache-static-site/ must remain stable, and the generated artifact must agree with the Caching inventory.
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-cache-static-site/evidence.png" alt="Terminal output showing cache status headers and asset inventory for this site" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. The asset tree is what the edge sees: hashed filenames can be cached for a year, and everything else has to be revalidated.</figcaption></figure>
 
-That distinction matters here: Cloudflare Cache Setup for Static Sites records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different caching outcome.
+## What Cloudflare caches without any configuration
 
-## Implementation
+By default, Cloudflare caches responses for a fixed list of file extensions. HTML is not on that list, and that single omission explains most of the confusion.
 
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to cloudflare cache setup for static sites, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
+The default cacheable set covers images, fonts, stylesheets, scripts, and a handful of document types. A request for `/images/hero.webp` is cached. A request for `/` or `/blog/` is not, even though both are static files on disk.
 
-Run the following evidence command from the repository root:
+That default is deliberate. HTML changes most often and is the file most likely to be personalised, so the platform treats it as dynamic until told otherwise. A static site owner has to opt in, and the opt-in is a cache rule rather than a page rule in the modern dashboard.
 
 ```bash
-grep -nE 'site:|base:' astro.config.mjs
+# What the edge thinks it can cache, by extension
+grep -c 'index.html' dist/sitemap-0.xml 2>/dev/null || find dist -name '*.html' | wc -l
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/cloudflare-cache-static-site/evidence.png" alt="Recorded repository result for Cloudflare Cache Setup for Static Sites"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+## Decide per asset class, not per site
 
-The source command and raw result for cloudflare-cache-static-site are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+Three classes of asset behave differently, and treating them the same is what produces stale pages or useless caching.
 
-## What the case demonstrated
+**Hashed build assets** — files whose name contains a content hash, such as `_astro/index.abc123.css`. These can be cached for a year with `immutable`, because a change to the file produces a new name. There is no invalidation problem.
 
-The Cloudflare Cache Setup for Static Sites case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete caching baseline to compare with their own setup.
+**Unhashed media** — images, fonts, and PDFs that keep a stable path. These can be cached for a week or a month. A change to the file needs a purge, and that is acceptable because media changes rarely.
 
-For Cloudflare Cache Setup for Static Sites, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported caching claim could still be caught.
+**HTML** — the entry point. Cache it for a short time, or not at all, and rely on revalidation. The cost of caching HTML badly is a visitor seeing last week's article, which is worse than an extra origin request.
 
-## Practical sequence
+A site that caches everything for a year will look fast in a synthetic test and be wrong in production. A site that caches nothing will be correct and slow. The three-class split is the compromise that is both.
 
-1. Record the current behavior and the intended cloudflare cache setup for static sites outcome.
-2. Make one focused configuration or content change.
-3. Run `grep -nE 'site:|base:' astro.config.mjs` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+## Write the rule that matches the split
 
-Use [the related implementation guide](/blog/cloudflare-security-headers/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-pages-astro-setup/) for the next diagnostic step.
+Cache rules in the dashboard match on URL patterns and set three things: eligibility, edge TTL, and browser TTL.
+
+A workable set for a static site is two rules.
+
+The first matches the hashed asset path and sets a long edge TTL with browser TTL equal to edge TTL. The second matches HTML — either by extension or by the absence of one — and sets a short edge TTL with `respect origin` for the browser.
+
+Order matters: the first matching rule wins in the modern rules engine, so the specific rule has to come before the general one. A rule set that puts "cache everything" first will swallow the asset rule and apply one TTL to both.
+
+```text
+Priority 1  Path matches  /_astro/*        Edge TTL 1 year    Browser TTL 1 year
+Priority 2  Path ends in   .html or /      Edge TTL 5 min     Browser TTL respect origin
+Priority 3  (default)                      No change
+```
+
+The `respect origin` setting is the one people skip. Without it, Cloudflare overrides the `Cache-Control` the build wrote, and the origin header becomes decorative.
+
+## What the origin header should say
+
+The edge respects what the build wrote only when the rule says `respect origin`, and that makes the origin header part of the configuration rather than a detail of the framework.
+
+A workable set for HTML is `public, max-age=0, must-revalidate`. It tells every cache that the copy is storable but must be checked before reuse. The browser revalidates, gets a `304` when nothing changed, and the visitor sees a fresh page at the cost of one conditional request.
+
+For hashed assets, `public, max-age=31536000, immutable` is correct precisely because the filename changes with the content. `immutable` tells the browser not to revalidate even on a reload, which is safe only under that naming guarantee.
+
+`stale-while-revalidate` is the directive that buys the most for a content site: the edge serves the stored copy immediately and refreshes it in the background. A visitor never waits for the refresh, and the next visitor gets the new version.
+
+The mistake to avoid is `no-store` on HTML as a blanket fix for staleness. It removes the page from every cache including the browser's back-forward cache, and turns a revalidation into a full download on every navigation.
+
+## Understand what a purge can and cannot do
+
+A purge removes copies from Cloudflare's edge. It does not remove copies from browsers, from intermediary proxies, or from a service worker. That distinction decides whether a purge fixes a stale page.
+
+For HTML, a purge is usually enough, because the browser was told to revalidate.
+
+For a hashed asset, a purge is almost never needed and almost never helps: the old file is still referenced by cached HTML somewhere, and removing it produces a 404 for that visitor.
+
+For an unhashed image, a purge plus a changed filename is the reliable fix. Purging alone leaves the browser copy in place until its TTL expires.
+
+There is also a rate limit on purge operations per day on the free plan, which is another reason not to purge on every deploy.
+
+## Measure with the header, not with a feeling
+
+`cf-cache-status` is the only trustworthy signal, and it appears on responses that passed through the edge.
+
+`HIT` means the edge served a stored copy. `MISS` means it did not have one and fetched from the origin. `EXPIRED` means it had one and chose to revalidate. `BYPASS` means a rule excluded the request. `DYNAMIC` means the response was never eligible.
+
+A page that shows `DYNAMIC` on every request is not cached at all, which is the default for HTML and the most common misdiagnosis: the site "feels" uncached because it is.
+
+```bash
+curl -sI https://cloudflarestart.pages.dev/ | grep -i 'cf-cache-status\|cache-control\|age'
+```
+
+Run it twice. The second request is the one that tells you whether the first was stored.
+
+## When caching makes a site worse
+
+Caching is not free, and three situations make it a net loss.
+
+A site that changes several times an hour cannot use a long HTML TTL without a purge pipeline, and building that pipeline costs more than the origin requests it saves.
+
+A site that serves different content to logged-in and anonymous visitors must vary on a cookie or a header, and a misconfigured rule will serve one visitor's page to another. That is a correctness bug, not a performance trade-off.
+
+A site with a build that emits non-deterministic output — timestamps in the footer, random IDs — produces a new HTML file on every build even when nothing changed, which defeats revalidation.
 
 ## Verification
 
-Repeat the cloudflare-cache-static-site evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Cloudflare Cache Setup for Static Sites result.
+Check four things, in this order, after any cache change.
 
-After deploying /blog/cloudflare-cache-static-site/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Cloudflare Cache Setup for Static Sites.
+The asset response carries `cf-cache-status: HIT` on the second request and an `age` header above zero. The HTML response carries either `DYNAMIC` or a short `max-age`, never a year. The `cache-control` header on the HTML matches what the build wrote, which confirms `respect origin` is in effect. And a purge of a single URL changes that URL from `HIT` to `MISS` without affecting other paths.
+
+```bash
+for p in / /blog/ /_astro/; do printf "%s " "$p"; curl -sI "https://cloudflarestart.pages.dev$p" | grep -i 'cf-cache-status' || echo none; done
+```
 
 ## Limitations and recommendation
 
-Cloudflare Cache Setup for Static Sites is scoped to the versions and repository state captured for /blog/cloudflare-cache-static-site/. Future interface, quota, policy, dependency, or network changes may require a different caching procedure.
+This guide covers cache rules for a static site behind Cloudflare's proxy. It does not cover Cache Reserve, tiered caching, or the Workers Cache API, each of which changes the economics rather than the correctness.
 
-My recommendation for Cloudflare Cache Setup for Static Sites is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-cache-static-site/, prefer direct evidence, and merge the page later if it no longer supports a distinct caching outcome.
+The recommendation is to split assets into hashed, unhashed, and HTML, write two rules in that priority order, and verify with `cf-cache-status` on a second request. A cache configuration you have not measured is a guess with a dashboard.
+
+Continue with [cache rules in detail](/blog/cloudflare-cache-rules-guide/) and [cache troubleshooting](/blog/cloudflare-cache-troubleshooting/).

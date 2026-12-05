@@ -1,1 +1,1 @@
-find dist -maxdepth 2 -type f | sort | head -30
+curl -sI https://cloudflarestart.pages.dev/ | grep -iE 'x-frame|referrer-policy|x-powered-by'

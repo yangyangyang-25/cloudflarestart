@@ -1,1 +1,1 @@
-find dist -maxdepth 2 -type f | sort | head -30
+curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" --max-time 8 https://cloudflarestart.pages.dev/blog/

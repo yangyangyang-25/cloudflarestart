@@ -1,1 +1,1 @@
-find dist -maxdepth 2 -type f | sort | head -30
+node -e "console.log(JSON.stringify(require('./package.json').scripts, null, 2))"

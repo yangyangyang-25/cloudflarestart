@@ -1,1 +1,2 @@
-sed -n '1,80p' public/_redirects
+# Packages that will not run on the edge, found before deploying
+grep -R "require('fs')\|from 'fs'\|require('net')" node_modules/*/package.json 2>/dev/null | head -5 || echo "no direct fs usage in top-level packages"

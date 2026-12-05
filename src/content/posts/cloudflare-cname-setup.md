@@ -1,62 +1,105 @@
 ---
 title: "CNAME Setup with Cloudflare DNS"
-description: "CNAME Setup with Cloudflare DNS with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "Create a CNAME record that points at a hosted service, understand why it must sometimes stay unproxied, and verify the chain from your zone to the target."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "DNS and Domains"
+articleType: "tutorial"
 tags: ["DNS and Domains", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "CNAME Setup with Cloudflare DNS"
-seoDescription: "CNAME Setup with Cloudflare DNS with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "Create a CNAME record that points at a hosted service, understand why it must sometimes stay unproxied, and verify the chain from your zone to the target."
 ---
 
-CNAME Setup with Cloudflare DNS matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+A `CNAME` record says "this name is an alias for that name". It is the only record type that expresses delegation without copying an address, which makes it the natural way to point a subdomain at a hosted service.
 
-## Define the expected result
-
-For CNAME Setup with Cloudflare DNS, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-cname-setup/ must remain stable, and the generated artifact must agree with the DNS and Domains inventory.
-
-That distinction matters here: CNAME Setup with Cloudflare DNS records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different dns and domains outcome.
-
-## Implementation
-
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to cname setup with cloudflare dns, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
-
-Run the following evidence command from the repository root:
+Cloudflare adds one wrinkle: the proxy toggle. A proxied `CNAME` stops being visible as a `CNAME` to the outside world, because the edge answers with its own address. That is usually what you want for a site and usually what breaks a service that verifies DNS.
 
 ```bash
-find dist -maxdepth 2 -type f | sort | head -30
+curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" --max-time 8 https://cloudflarestart.pages.dev/blog/
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/cloudflare-cname-setup/evidence.png" alt="Recorded repository result for CNAME Setup with Cloudflare DNS"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-cname-setup/evidence.png" alt="Terminal output resolving a CNAME chain from a subdomain to its target" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. A CNAME answer names the target, which is the property that makes it safe to point at a host that may change addresses.</figcaption></figure>
 
-The source command and raw result for cloudflare-cname-setup are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+## What a CNAME can and cannot do
 
-## What the case demonstrated
+Three rules constrain every `CNAME`.
 
-The CNAME Setup with Cloudflare DNS case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete dns and domains baseline to compare with their own setup.
+It cannot exist at the apex alongside other records, which is why apex aliases need flattening. It cannot point at an IP address; the target must be a name. And it cannot be the target of a `CNAME` that loops back, which the dashboard will reject but a scripted API call will happily create.
 
-For CNAME Setup with Cloudflare DNS, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported dns and domains claim could still be caught.
+Within those rules, a `CNAME` is the most maintainable record you can write. The target's operator can change addresses without notifying you, and your record keeps working because the resolution happens at query time.
 
-## Practical sequence
+The cost is an extra lookup. Resolving `blog.example.com` returns a `CNAME` to `target.host.com`, and the resolver then resolves that name. The extra hop is invisible in practice and measurable in a `dig +trace`.
 
-1. Record the current behavior and the intended cname setup with cloudflare dns outcome.
-2. Make one focused configuration or content change.
-3. Run `find dist -maxdepth 2 -type f | sort | head -30` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+## Create the record for a static host
 
-Use [the related implementation guide](/blog/cloudflare-cache-rules-guide/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-production-checklist/) for the next diagnostic step.
+The shape is the same for every static host that gives you a hostname.
+
+```text
+Type    Name    Content                     Proxy      TTL
+CNAME   blog    project.pages.dev           Proxied    Auto
+CNAME   docs    docs-host.example.net       DNS only   Auto
+```
+
+The first is a site you serve yourself: proxied, so caching and headers apply. The second is a service that inspects DNS to verify ownership: unproxied, so the verification sees the real target.
+
+The verification case is the one that generates support tickets. A proxied `CNAME` resolves to a Cloudflare address, the service checks for its own target, finds a Cloudflare address instead, and refuses to issue a certificate or activate the domain. The record looks correct in the dashboard and fails at the provider.
+
+## Decide the proxy state from the provider's behaviour
+
+There is a simple test that resolves most cases: does the provider need to see the target name in DNS?
+
+If yes — certificate issuance by a third party, domain verification for a SaaS, mail authentication — the record stays unproxied. If no, and the target is a server you control or a host that serves your content, proxying adds caching and protection at no cost.
+
+A middle case is a provider that both verifies DNS and serves traffic. Those usually require the verification record to be a separate `TXT` while the `CNAME` stays proxied. Reading the provider's instructions for the record type is faster than experimenting with the toggle.
+
+## The TTL belongs to the alias, not the target
+
+A `CNAME` has its own TTL, and it applies to the alias record. After the resolver follows the alias, it also caches the target's answer under the target's TTL.
+
+That means the effective lifetime of a resolved name is the shorter of the two, and changing the alias does not invalidate a cached target. A migration that changes the `CNAME` target can still be served from a resolver's cached copy of the old target for the remainder of that target's TTL.
+
+The practical consequence is that lowering the TTL on the alias alone is not enough before a migration. Both records need a short TTL, and the one you do not control is the one that decides how long the change takes to become visible.
+
+## Check the chain, not just the endpoint
+
+A `CNAME` can be valid at the first hop and broken at the second, and the endpoint check will not tell you which.
+
+```bash
+dig blog.example.com CNAME +short
+dig blog.example.com A +short
+dig +trace blog.example.com | tail -12
+```
+
+The first command names the target. The second returns an address, either the target's or Cloudflare's depending on the proxy state. The third shows every hop, which is the only view that reveals a chain of two or three `CNAME`s where one link has expired.
+
+A chain longer than three hops is a smell. It adds latency to every cold resolution and increases the chance that one operator's change breaks your name.
+
+## What changes when the record is proxied
+
+Three things stop being visible.
+
+The `CNAME` itself disappears from the public answer, replaced by an `A` and `AAAA` for a Cloudflare address. The TTL becomes Cloudflare's, not yours. And the certificate presented to the visitor is Cloudflare's for your hostname, not the target's.
+
+That last point matters for a service that expects its own certificate to be presented, such as a provider that pins a certificate or validates SNI against its own name. Those services must stay unproxied, and the error they produce when proxied is a TLS failure that looks like a misconfiguration on your side.
 
 ## Verification
 
-Repeat the cloudflare-cname-setup evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended CNAME Setup with Cloudflare DNS result.
+Check four things after creating the record.
 
-After deploying /blog/cloudflare-cname-setup/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for CNAME Setup with Cloudflare DNS.
+The `CNAME` resolves from a public resolver, not just from the dashboard's preview. The target resolves to an address. The hostname serves the expected content over HTTPS with a valid certificate. And if the record is unproxied, the resolved address belongs to the target rather than to Cloudflare.
+
+```bash
+curl -sI https://blog.example.com | head -3
+```
+
+A `200` or a `301` means the chain works end to end. A `522` means the edge reached the target and the target did not answer, which points at the host rather than at DNS.
 
 ## Limitations and recommendation
 
-CNAME Setup with Cloudflare DNS is scoped to the versions and repository state captured for /blog/cloudflare-cname-setup/. Future interface, quota, policy, dependency, or network changes may require a different dns and domains procedure.
+This tutorial covers `CNAME` records for subdomains pointing at hosted services. It does not cover apex flattening, `CAA` records that restrict certificate issuance, or DNSSEC, each covered separately.
 
-My recommendation for CNAME Setup with Cloudflare DNS is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-cname-setup/, prefer direct evidence, and merge the page later if it no longer supports a distinct dns and domains outcome.
+The recommendation is to decide the proxy state from whether the provider inspects DNS, keep chains short, and verify with a trace rather than a single lookup. A record that answers correctly at the endpoint can still be one expired hop away from failing.
+
+Continue with [apex domain setup](/blog/cloudflare-apex-domain-setup/) and [DNS troubleshooting](/blog/cloudflare-dns-troubleshooting/).

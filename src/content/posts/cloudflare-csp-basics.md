@@ -1,62 +1,105 @@
 ---
 title: "Content Security Policy Basics for Static Sites"
-description: "Content Security Policy Basics for Static Sites with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "Build a CSP that a static site can actually keep: the directives that matter, how to roll it out in report-only mode, and the two mistakes that silently disable it."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "Security Headers"
+articleType: "tutorial"
 tags: ["Security Headers", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Content Security Policy Basics for Static Sites"
-seoDescription: "Content Security Policy Basics for Static Sites with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "Build a CSP that a static site can actually keep: the directives that matter, how to roll it out in report-only mode, and the two mistakes that silently disable it."
 ---
 
-Content Security Policy Basics for Static Sites matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+A Content Security Policy is a list of sources the browser is allowed to load from. It is the only header that limits what an injected script can do, and it is also the header most likely to break a working page when written in one pass.
 
-## Define the expected result
+For a static site the policy is usually short. The difficulty is not writing it, it is knowing which directives are actually enforced and which ones the page quietly depends on.
 
-For Content Security Policy Basics for Static Sites, the acceptance criteria were written before editing: the production build must complete, the public route /blog/cloudflare-csp-basics/ must remain stable, and the generated artifact must agree with the Security Headers inventory.
+<figure class="evidence-figure"><img src="/images/evidence/cloudflare-csp-basics/evidence.png" alt="Terminal output showing the served content security policy header for this site" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. The served header is the policy the browser enforces; a policy in the repository that never reaches the response enforces nothing.</figcaption></figure>
 
-That distinction matters here: Content Security Policy Basics for Static Sites records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different security headers outcome.
+## Start from the resources the page loads
 
-## Implementation
+Four categories cover a static site: scripts, styles, images, and fonts. Each has a directive, and each has a default that is too permissive.
 
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to content security policy basics for static sites, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
+`script-src` is the important one. A static site's own JavaScript is same-origin, so `'self'` is usually enough. Third-party analytics adds one host. Inline scripts — a theme initialiser, a hydration bootstrap — require either a hash, a nonce, or `'unsafe-inline'`, and the third option cancels most of the protection.
 
-Run the following evidence command from the repository root:
+`style-src` is harder in practice. Component frameworks inline styles, and a static build cannot easily produce a nonce. `'unsafe-inline'` for styles is a common and defensible compromise, because style injection is a much weaker primitive than script injection.
+
+`img-src` needs `data:` if the build emits inline SVG or small data URIs. `font-src` needs the font host if fonts are self-hosted under the same origin, which is the case for most modern builds.
+
+## Write the policy from the actual output
+
+The reliable way to write a first draft is to inspect what the built HTML references.
 
 ```bash
-find dist -maxdepth 2 -type f | sort | head -30
+grep -o 'src="[^"]*"' dist/index.html | sort -u | head -20
+grep -o 'href="[^"]*\.css"' dist/index.html | sort -u | head -10
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/cloudflare-csp-basics/evidence.png" alt="Recorded repository result for Content Security Policy Basics for Static Sites"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+The output names every external origin the page depends on. A policy built from this list has a much better chance of working on the first deploy than one copied from a template.
 
-The source command and raw result for cloudflare-csp-basics are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+The draft for a typical site:
 
-## What the case demonstrated
+```text
+default-src 'self';
+script-src 'self' https://static.cloudflareinsights.com;
+style-src 'self' 'unsafe-inline';
+img-src 'self' data:;
+font-src 'self';
+frame-ancestors 'none';
+base-uri 'self';
+form-action 'self'
+```
 
-The Content Security Policy Basics for Static Sites case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete security headers baseline to compare with their own setup.
+`frame-ancestors 'none'` replaces `X-Frame-Options` and lives inside the policy, which keeps framing control in one place. `base-uri` and `form-action` are cheap additions that close two injection paths the other directives do not cover.
 
-For Content Security Policy Basics for Static Sites, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported security headers claim could still be caught.
+## How directives inherit
 
-## Practical sequence
+CSP has a fallback mechanism, and it explains why a policy can look complete and still allow something.
 
-1. Record the current behavior and the intended content security policy basics for static sites outcome.
-2. Make one focused configuration or content change.
-3. Run `find dist -maxdepth 2 -type f | sort | head -30` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+`default-src` applies to every fetch directive that is not explicitly listed. If the policy sets `default-src 'self'` and nothing else, scripts, styles, images, and fonts are all restricted to the same origin. That is a reasonable starting point.
 
-Use [the related implementation guide](/blog/deploy-static-site-cloudflare-pages/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-worker-headers/) for the next diagnostic step.
+The moment a directive is listed, it stops inheriting. A policy with `default-src 'self'` and `script-src 'self' https://cdn.example.com` allows the CDN for scripts and keeps `'self'` for everything else. That is the intended way to loosen one category without loosening all of them.
+
+Two directives do not inherit from `default-src` at all: `base-uri` and `form-action`. Leaving them out means no restriction, even when `default-src` is strict. That is why they appear explicitly in most well-written policies.
+
+`frame-ancestors` also does not inherit, and it is the directive that controls who may embed your page. A policy that sets `default-src 'self'` and no `frame-ancestors` still allows framing by anyone.
+
+The practical rule: list every directive that matters rather than relying on inheritance, because the exceptions are exactly the ones that protect against injection.
+
+## Ship it in report-only mode first
+
+`Content-Security-Policy-Report-Only` makes the browser report violations without blocking anything. That is the only safe way to discover what the page actually loads, because the list from `grep` misses resources injected at runtime.
+
+A week of reports is usually enough. The pattern to look for is a repeated violation from a host you did not know about — a font CDN, a preview image service, an analytics beacon — and each one is either added to the policy or removed from the page.
+
+The trap is shipping report-only and never promoting it. A report-only header protects nothing, and it is easy to forget because nothing breaks. Put the promotion in the same checklist as the deploy, or the policy becomes documentation.
+
+## Two mistakes that disable the policy
+
+**Two CSP headers on one response.** When a response carries two `Content-Security-Policy` headers, the browser enforces both, which is the intersection of the two policies. If one comes from `_headers` and another from a Transform Rule, the result is stricter than either and usually broken in a way that is hard to trace.
+
+**`'unsafe-inline'` in `script-src`.** It allows every inline script, including an injected one, which is the exact case the header exists to prevent. If a page needs one inline script, a hash is the correct fix: the build can compute the digest and the policy can name it.
+
+A third mistake is subtler: a policy that allows `https:` for scripts. It reads as "any HTTPS origin", which is barely better than no policy for the purpose of stopping injected script tags.
 
 ## Verification
 
-Repeat the cloudflare-csp-basics evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Content Security Policy Basics for Static Sites result.
+Check three things after promoting the policy.
 
-After deploying /blog/cloudflare-csp-basics/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Content Security Policy Basics for Static Sites.
+The served header is the enforcing variant and appears exactly once. A page load produces no console violations for the site's own resources. And a deliberately disallowed inline script is blocked, which proves the policy is being enforced rather than ignored.
+
+```bash
+curl -sI https://cloudflarestart.pages.dev/ | grep -ci 'content-security-policy'
+```
+
+A count of one is the expected answer. A count of two means two layers are setting the header and the effective policy is the intersection.
 
 ## Limitations and recommendation
 
-Content Security Policy Basics for Static Sites is scoped to the versions and repository state captured for /blog/cloudflare-csp-basics/. Future interface, quota, policy, dependency, or network changes may require a different security headers procedure.
+This tutorial covers a policy for a static content site. It does not cover nonce-based policies for server-rendered pages, `trusted-types`, or violation reporting endpoints, each of which needs infrastructure a static site may not have.
 
-My recommendation for Content Security Policy Basics for Static Sites is to automate the objective check while keeping the release decision human. Preserve /blog/cloudflare-csp-basics/, prefer direct evidence, and merge the page later if it no longer supports a distinct security headers outcome.
+The recommendation is to derive the policy from the built HTML, ship it report-only for a week, then promote it and remove `'unsafe-inline'` from `script-src` wherever a hash will do. A policy nobody verified is a comment.
+
+Continue with [security headers](/blog/cloudflare-security-headers/) and [HSTS setup](/blog/cloudflare-hsts-setup/).

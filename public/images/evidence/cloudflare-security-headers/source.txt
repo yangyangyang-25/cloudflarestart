@@ -1,1 +1,1 @@
-grep -nE 'site:|base:' astro.config.mjs
+curl -sI https://cloudflarestart.pages.dev/ | grep -iE 'content-security-policy|strict-transport|x-content-type|referrer-policy'

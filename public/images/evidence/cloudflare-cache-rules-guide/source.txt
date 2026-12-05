@@ -1,1 +1,2 @@
-find dist -maxdepth 2 -type f | sort | head -30
+find dist -type f | sed 's|.*/||' | sed 's/.*\.//' | sort | uniq -c | sort -rn | head
+find dist -type d -maxdepth 2 | sort | head

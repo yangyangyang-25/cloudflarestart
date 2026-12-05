@@ -1,62 +1,106 @@
 ---
 title: "Deploy a Static Site to Cloudflare Pages"
-description: "Deploy a Static Site to Cloudflare Pages with practical steps, checks, and publishing notes for CloudflareStart readers."
+description: "A complete deployment walkthrough: connect a repository, set the build, attach a domain, verify the result, and roll back a bad deploy without rebuilding."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-05
 author: "Jun Yang"
 category: "Cloudflare Pages"
+articleType: "tutorial"
 tags: ["Cloudflare Pages", "CloudflareStart", "Implementation"]
 draft: false
 seoTitle: "Deploy a Static Site to Cloudflare Pages"
-seoDescription: "Deploy a Static Site to Cloudflare Pages with practical steps, checks, and publishing notes for CloudflareStart readers."
+seoDescription: "A complete deployment walkthrough: connect a repository, set the build, attach a domain, verify the result, and roll back a bad deploy without rebuilding."
 ---
 
-Deploy a Static Site to Cloudflare Pages matters only when its result can be checked. This guide narrows the task to one reproducible outcome and records the exact repository output used on CloudflareStart.
+Deploying a static site to Pages takes about ten minutes, and most of that is waiting for the first build. The steps are the same for every framework; only the build command and output directory change.
 
-## Define the expected result
+What follows is the sequence, with the verification that belongs after each step rather than at the end. A deployment that is checked only when it is finished is a deployment where a wrong setting has three chances to hide.
 
-For Deploy a Static Site to Cloudflare Pages, the acceptance criteria were written before editing: the production build must complete, the public route /blog/deploy-static-site-cloudflare-pages/ must remain stable, and the generated artifact must agree with the Cloudflare Pages inventory.
+<figure class="evidence-figure"><img src="/images/evidence/deploy-static-site-cloudflare-pages/evidence.png" alt="Terminal output showing a completed Pages deployment and its served pages" width="1400" height="988" /><figcaption>Recorded repository command and output for this site. A finished deployment is a manifest of files; the page count and the presence of the sitemap are what distinguish a real deploy from an empty one.</figcaption></figure>
 
-That distinction matters here: Deploy a Static Site to Cloudflare Pages records an observed repository result, not a universal promise. Different accounts, browsers, networks, vaults, or hosting plans can produce a different cloudflare pages outcome.
+## Connect the repository
 
-## Implementation
+Create a Pages project and connect a Git provider. Cloudflare installs a GitHub App or an equivalent integration, and the repository has to be visible to that installation.
 
-Work from a clean branch and inspect the existing configuration before editing. Keep the change limited to a static site to cloudflare pages, preserve a rollback point, and avoid mixing unrelated optimization or taxonomy work into the same release.
+A repository in an organisation often needs the App installed for the organisation rather than for the personal account, which is why a repository can be missing from the list while being visible in the browser.
 
-Run the following evidence command from the repository root:
+Access is per repository, and it is worth granting only the ones that will deploy. A broader grant is a standing permission to read private code.
 
-```bash
-sed -n '1,80p' public/_redirects
+## Set the build
+
+Three fields, and the values come from the framework.
+
+```text
+Framework preset   Astro
+Build command      npm run build
+Output directory   dist
 ```
 
-<figure class="evidence-figure"><img src="/images/evidence/deploy-static-site-cloudflare-pages/evidence.png" alt="Recorded repository result for Deploy a Static Site to Cloudflare Pages"><figcaption>Actual CloudflareStart repository command and output captured on 2026-06-11. Local paths are redacted before publication.</figcaption></figure>
+The preset fills the command and directory and is a convenience, not a constraint. If the preset is wrong, the manual values override it.
 
-The source command and raw result for deploy-static-site-cloudflare-pages are stored beside its image. Keeping all three artifacts together makes this specific check repeatable after the site changes.
+Set the Node version explicitly at this point rather than after a failure. An environment variable `NODE_VERSION` with a major version is enough, and it belongs in the project settings rather than in a shell profile that the build container never reads.
 
-## What the case demonstrated
+The first build runs immediately. Its log is the most informative artefact of the whole process: it names the runtime, the install command, the build output, and the number of files uploaded.
 
-The Deploy a Static Site to Cloudflare Pages case was evaluated against generated output rather than a dashboard label. Its recorded files and routes give readers a concrete cloudflare pages baseline to compare with their own setup.
+## What the first build log tells you
 
-For Deploy a Static Site to Cloudflare Pages, a successful save or build was not treated as completion. The final check targeted the public-facing artifact so a wrong path, stale page, missing asset, or unsupported cloudflare pages claim could still be caught.
+The first log is worth reading in full because it reports four values that no other screen shows together: the Node version, the install command, the build command's exit status, and the number of files uploaded.
 
-## Practical sequence
+A file count of zero is a successful build with a wrong output directory. A file count far below the expected page count means the build wrote to a nested directory and only part of the output was picked up. A file count in the tens of thousands means an artefact directory was included by mistake, which will slow every deploy.
 
-1. Record the current behavior and the intended a static site to cloudflare pages outcome.
-2. Make one focused configuration or content change.
-3. Run `sed -n '1,80p' public/_redirects` and save the relevant output.
-4. Inspect the generated or public artifact at the exact expected URL.
-5. Revert or correct the change if the same check does not improve.
+The log also names the branch and the commit. A deploy that appears to have run but shows the old content is often a deploy of a different commit than the one that was pushed.
 
-Use [the related implementation guide](/blog/cloudflare-workers-beginner-guide/) for the nearest setup dependency and [the verification guide](/blog/cloudflare-cname-setup/) for the next diagnostic step.
+## Attach the domain
+
+Add the custom domain in the project's settings. If the zone is in the same account, the DNS record is created automatically and the certificate is issued within a few minutes.
+
+If the zone is elsewhere, the project gives a `CNAME` target to add at the other provider. The certificate still issues from Cloudflare, but validation may take longer because it depends on the other provider's propagation.
+
+Decide which hostname is canonical before attaching both. Attaching the apex and `www` without a redirect produces two hostnames serving identical content, which is a duplicate-content problem rather than a deployment problem, and it is easier to fix before indexing than after.
+
+## Verify in the right order
+
+Verification follows the request path: name, connection, status, content.
+
+The hostname resolves to a Cloudflare address, which confirms the proxy. The certificate is valid for the hostname, confirmed by a request without `-k`. The homepage returns `200`. The HTML contains the production canonical URL. And the sitemap exists and names the production hostname.
+
+```bash
+curl -sI https://cloudflarestart.pages.dev/ | head -3
+curl -s https://cloudflarestart.pages.dev/sitemap-index.xml | head -5
+```
+
+A `200` with a `pages.dev` canonical means the site's configured URL was never set to the custom domain. That is a content bug that appears only after the domain is attached, because before that the preview name was correct.
+
+## Roll back without rebuilding
+
+Every deployment is retained, and the dashboard can promote an earlier one. That is a pointer change, not a rebuild, so it takes seconds even for a large site.
+
+The rollback is worth practising once before it is needed. A deploy that broke a page is not the moment to discover that the previous deployment was overwritten by a force push, or that the rollback button is in a menu nobody has opened.
+
+For a deployment triggered by a merge, the safer sequence is usually to revert the commit and let the pipeline deploy the revert. That keeps the repository and the live site in agreement, which a dashboard rollback does not.
+
+## What to check after the first week
+
+Three signals are worth reading once real traffic arrives.
+
+The cache hit ratio for static assets, which should be high and is the number that decides whether the site is cheap to run. The `4xx` rate, which reveals broken internal links and a missing `404` handling. And the build minutes consumed, which reveals a pipeline that deploys more often than the content changes.
+
+A site that deploys on every push to a shared branch will burn its build quota on changes that never reach production. Restricting production deploys to the main branch is the fix, and it is a setting rather than a workflow change.
 
 ## Verification
 
-Repeat the deploy-static-site-cloudflare-pages evidence command and require a successful exit. Inspect the named output directly, then confirm its links, production-origin metadata, evidence asset, sitemap entry, and RSS entry agree with the intended Deploy a Static Site to Cloudflare Pages result.
+Run the sequence end to end after the domain is attached, not just the homepage.
 
-After deploying /blog/deploy-static-site-cloudflare-pages/, verify the public response as a separate step. The local evidence proves this repository state only; it cannot establish remote DNS, cache, certificate, field-data, or account state for Deploy a Static Site to Cloudflare Pages.
+```bash
+for p in / /blog/ /rss.xml /sitemap-index.xml /robots.txt; do printf "%-18s " "$p"; curl -s -o /dev/null -w "%{http_code}\n" "https://cloudflarestart.pages.dev$p"; done
+```
+
+Five `200`s mean the deployment is complete. A `404` for `rss.xml` means the feed was never generated, which is a build output problem rather than a routing one.
 
 ## Limitations and recommendation
 
-Deploy a Static Site to Cloudflare Pages is scoped to the versions and repository state captured for /blog/deploy-static-site-cloudflare-pages/. Future interface, quota, policy, dependency, or network changes may require a different cloudflare pages procedure.
+This walkthrough covers a static deployment from a Git repository. It does not cover direct uploads, monorepo root settings, or Functions, each covered separately.
 
-My recommendation for Deploy a Static Site to Cloudflare Pages is to automate the objective check while keeping the release decision human. Preserve /blog/deploy-static-site-cloudflare-pages/, prefer direct evidence, and merge the page later if it no longer supports a distinct cloudflare pages outcome.
+The recommendation is to set the runtime before the first build, verify in request order, and practise a rollback once. The deployment itself is the easy part; the verification is what makes it a deployment rather than an upload.
+
+Continue with [build settings](/blog/cloudflare-pages-build-settings/) and the [production checklist](/blog/cloudflare-production-checklist/).

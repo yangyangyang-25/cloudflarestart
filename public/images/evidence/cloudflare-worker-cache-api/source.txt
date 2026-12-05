@@ -1,1 +1,1 @@
-npm run build
+curl -sI https://cloudflarestart.pages.dev/ | grep -i 'cf-cache-status\|age'

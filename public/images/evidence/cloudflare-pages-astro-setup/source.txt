@@ -1,1 +1,1 @@
-grep -nE 'site:|base:' astro.config.mjs
+grep -nE 'site|base|output' astro.config.mjs

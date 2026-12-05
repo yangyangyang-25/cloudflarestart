@@ -1,1 +1,2 @@
-sed -n '1,80p' public/_redirects
+curl -sI https://cloudflarestart.pages.dev/ | head -3
+curl -s https://cloudflarestart.pages.dev/sitemap-index.xml | head -5
