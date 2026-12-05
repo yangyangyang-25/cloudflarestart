@@ -6,8 +6,9 @@ export async function GET(context: { site: URL }) {
   const posts = sortPosts((await getCollection("posts")).filter(isPublished));
 
   return rss({
-    title: "AstroSEO.io",
-    description: "Practical Astro SEO guides",
+    title: "CloudflareStart",
+    description:
+      "Beginner-friendly Cloudflare Pages, DNS, caching, and Workers guides for static site owners.",
     site: context.site,
     items: posts.map((post) => ({
       title: post.data.title,
